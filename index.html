@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr" id="htmlTag">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Flappy 3D</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Cairo:wght@400;700&display=swap');
+
+        body { margin: 0; overflow: hidden; background-color: #2b1055; font-family: 'Orbitron', 'Cairo', sans-serif; color: white; user-select: none; }
+        canvas { display: block; position: absolute; top: 0; left: 0; z-index: 1; }
+        
+        #ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 10;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            pointer-events: none;
+        }
+
+        #gearIcon {
+            position: absolute; top: 20px; right: 20px; font-size: 35px; cursor: pointer;
+            pointer-events: auto; text-shadow: 0 0 10px #00ffcc; transition: transform 0.3s;
+            z-index: 20;
+        }
+        #htmlTag[dir="rtl"] #gearIcon { right: auto; left: 20px; }
+        #gearIcon:hover { transform: rotate(90deg) scale(1.1); }
+
+        .screen {
+            background: rgba(10, 10, 10, 0.6); backdrop-filter: blur(10px);
+            padding: 40px 30px; border-radius: 20px; border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 0 30px rgba(0, 255, 204, 0.3), inset 0 0 20px rgba(0, 255, 204, 0.1);
+            pointer-events: auto; display: none; flex-direction: column; gap: 20px; width: 85%; max-width: 380px;
+            text-align: center; animation: fadeIn 0.4s ease-out;
+        }
+        .screen.active { display: flex; }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-20px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+        #gameUI { display: none; pointer-events: none; width: 100%; height: 100%; position: absolute; top:0; left:0; }
+        #gameUI.active { display: block; }
+        #scoreBoard { position: absolute; top: 30px; left: 50%; transform: translateX(-50%); font-size: 70px; text-shadow: 0 0 20px #00ffcc; font-weight: bold; }
+
+        h1 { margin: 0; color: #00ffcc; text-shadow: 0 0 15px #00ffcc; font-size: 32px; letter-spacing: 2px;}
+        h2 { margin: 0; color: #ff0055; text-shadow: 0 0 15px #ff0055; font-size: 36px; letter-spacing: 2px;}
+
+        button, select {
+            background: rgba(0, 0, 0, 0.5); border: 2px solid #00ffcc; color: #fff;
+            padding: 12px 20px; font-size: 18px; font-family: inherit; font-weight: bold;
+            cursor: pointer; transition: all 0.2s; border-radius: 10px; text-transform: uppercase;
+            outline: none;
+        }
+        button:hover, select:hover { background: #00ffcc; color: #000; box-shadow: 0 0 20px #00ffcc; transform: scale(1.05); }
+        select { appearance: none; text-align: center; }
+        select option { background: #111; color: #fff; }
+
+        .btn-easy { border-color: #00ffcc; } .btn-easy:hover { background: #00ffcc; box-shadow: 0 0 20px #00ffcc; }
+        .btn-medium { border-color: #ffcc00; } .btn-medium:hover { background: #ffcc00; box-shadow: 0 0 20px #ffcc00; }
+        .btn-hard { border-color: #ff5500; } .btn-hard:hover { background: #ff5500; box-shadow: 0 0 20px #ff5500; }
+        .btn-impossible { border-color: #ff00aa; } .btn-impossible:hover { background: #ff00aa; box-shadow: 0 0 20px #ff00aa; color: white;}
+
+        #scoresList { max-height: 180px; overflow-y: auto; text-align: center; padding: 0; font-size: 18px; list-style: none; margin: 0; }
+        #scoresList li { margin-bottom: 10px; padding: 10px; background: rgba(255,255,255,0.05); border-radius: 8px; border-left: 3px solid #00ffcc; }
+        #htmlTag[dir="rtl"] #scoresList li { border-left: none; border-right: 3px solid #00ffcc; }
+
+        #gameOverScreen { border-color: rgba(255, 0, 85, 0.5); box-shadow: 0 0 30px rgba(255, 0, 85, 0.3); }
+        #gameOverScreen button { border-color: #ff0055; }
+        #gameOverScreen button:hover { background: #ff0055; box-shadow: 0 0 20px #ff0055; }
+
+        #skinsListContainer { max-height: 250px; overflow-y: auto; padding-right: 5px; }
+        .shop-category-title { font-size: 20px; color: #ffcc00; margin: 15px 0 5px 0; border-bottom: 1px solid #ffcc00; padding-bottom: 5px; }
+        .skin-item { display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.1); padding: 10px 15px; border-radius: 8px; margin-bottom: 10px; border: 1px solid rgba(0,255,204,0.3); }
+        .skin-item span { font-size: 16px; font-weight: bold; }
+        .skin-item button { padding: 5px 10px; font-size: 14px; transform: none; }
+        .skin-item button:hover { transform: scale(1.05); }
+        .skin-color-box { display: inline-block; width: 15px; height: 15px; margin: 0 5px; border-radius: 3px; vertical-align: middle;}
+        #coinsDisplay { color: #ffcc00; font-weight: bold; font-size: 20px; margin: 0; text-shadow: 0 0 10px #ffcc00; }
+    </style>
+</head>
+<body>
+
+    <div id="gearIcon" onclick="showScreen('settingsScreen')">⚙️</div>
+
+    <div id="ui-layer">
+        <div id="gameUI"><div id="scoreBoard">0</div></div>
+
+        <div id="mainMenu" class="screen active">
+            <h1 id="t_title">SYSTEM 3D</h1>
+            <button id="t_playBtn" onclick="showScreen('difficultyScreen')">▶ PLAY</button>
+            <button id="t_shopBtn" onclick="showScreen('shopScreen')">🛒 SHOP</button>
+            <button id="t_scoresBtn" onclick="showScreen('scoresScreen')">★ SCORES</button>
+        </div>
+
+        <div id="shopScreen" class="screen">
+            <h1 id="t_shopTitle" style="margin-bottom: 0;">SKINS SHOP</h1>
+            <p id="coinsDisplay">COINS: 0</p>
+            <div id="skinsListContainer"></div>
+            <button id="t_backShop" onclick="showScreen('mainMenu')">BACK</button>
+        </div>
+
+        <div id="difficultyScreen" class="screen">
+            <h1 id="t_difficultyTitle">SELECT DIFFICULTY</h1>
+            <button id="t_easy" class="btn-easy" onclick="setDifficultyAndStart('easy')">EASY 🟢 (x1)</button>
+            <button id="t_medium" class="btn-medium" onclick="setDifficultyAndStart('medium')">MEDIUM 🟠 (x2)</button>
+            <button id="t_hard" class="btn-hard" onclick="setDifficultyAndStart('hard')">HARD 🔴 (x3)</button>
+            <button id="t_impossible" class="btn-impossible" onclick="setDifficultyAndStart('impossible')">IMPOSSIBLE 🟣 (x5)</button>
+            <button id="t_back1" onclick="showScreen('mainMenu')">BACK</button>
+        </div>
+
+        <div id="settingsScreen" class="screen">
+            <h1 id="t_settingsTitle">SETTINGS</h1>
+            <label id="t_languageLabel" style="font-size:14px; color:#ccc; margin-bottom:-15px;">LANGUAGE / اللغة</label>
+            <select id="langSelect" onchange="changeLanguage(this.value)">
+                <option value="en">English (EN)</option>
+                <option value="ar">العربية (AR)</option>
+                <option value="es">Español (ES)</option>
+                <option value="fr">Français (FR)</option>
+                <option value="de">Deutsch (DE)</option>
+                <option value="zh">中文 (ZH)</option>
+            </select>
+            <button id="btnHaptics" onclick="toggleHaptics()">VIBRATION: ON</button>
+            <button id="t_back2" onclick="showScreen('mainMenu')">BACK</button>
+        </div>
+
+        <div id="scoresScreen" class="screen">
+            <h1 id="t_scoresTitle">BEST ATTEMPTS</h1>
+            <ul id="scoresList"></ul>
+            <button id="t_back3" onclick="showScreen('mainMenu')">BACK</button>
+        </div>
+
+        <div id="gameOverScreen" class="screen">
+            <h2 id="t_gameOverTitle">SYSTEM FAILURE</h2>
+            <p id="t_rebootRequired" style="margin: 0; color: #ccc;">REBOOT REQUIRED...</p>
+            <h1 id="finalScoreDisplay">SCORE: 0</h1>
+            <button id="t_restart" onclick="showScreen('difficultyScreen')">RESTART</button>
+            <button id="t_mainMenuBtn" onclick="showScreen('mainMenu')">MAIN MENU</button>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script>
+        // --- قاموس الترجمة ---
+        const dict = {
+            en: { title: "SYSTEM 3D", playBtn: "▶ PLAY", shopBtn: "🛒 SHOP", scoresBtn: "★ SCORES", shopTitle: "STORE", coinsTxt: "COINS: ", buy: "BUY", equip: "EQUIP", equipped: "EQUIPPED", difficultyTitle: "SELECT DIFFICULTY", easy: "EASY 🟢 (x1)", medium: "MEDIUM 🟠 (x2)", hard: "HARD 🔴 (x3)", impossible: "IMPOSSIBLE 🟣 (x5)", back: "BACK", settingsTitle: "SETTINGS", langLabel: "LANGUAGE", vibOn: "VIBE: ON", vibOff: "VIBE: OFF", scoresTitle: "BEST ATTEMPTS", noScores: "No records yet", gameOverTitle: "SYSTEM FAILURE", rebootRequired: "REBOOT REQUIRED...", scoreText: "SCORE: ", restart: "RESTART", mainMenuBtn: "MAIN MENU", attempt: "Attempt", catPipes: "PIPES SKINS", catBgs: "ENVIRONMENTS", skinDefault: "NEON", skinBlue: "BLUE", skinGreen: "GREEN", skinGold: "GOLD", skinRed: "FLAME", skinPurple: "PURPLE", skinPink: "PINK", skinOrange: "ORANGE", skinWhite: "GHOST", skinDark: "DARK MATTER", bgDefault: "EARTH (DAY/NIGHT)", bgMars: "MARS", bgMatrix: "MATRIX", bgCyber: "CYBER CITY", bgVoid: "THE VOID" },
+            ar: { title: "النظام 3D", playBtn: "▶ بدء التشغيل", shopBtn: "🛒 المتجر", scoresBtn: "★ سجل النقاط", shopTitle: "المتجر", coinsTxt: "العملات: ", buy: "شراء", equip: "تجهيز", equipped: "مُجهّز", difficultyTitle: "اختر الصعوبة", easy: "سهل 🟢 (x1)", medium: "متوسط 🟠 (x2)", hard: "صعب 🔴 (x3)", impossible: "مستحيل 🟣 (x5)", back: "العودة", settingsTitle: "الإعدادات", langLabel: "اللغة", vibOn: "الاهتزاز: مُفعّل", vibOff: "الاهتزاز: معطّل", scoresTitle: "أفضل المحاولات", noScores: "لا يوجد سجل", gameOverTitle: "فشل النظام", rebootRequired: "يتطلب إعادة تشغيل...", scoreText: "النتيجة: ", restart: "إعادة التشغيل", mainMenuBtn: "القائمة الرئيسية", attempt: "محاولة", catPipes: "أشكال الأنابيب", catBgs: "الخلفيات والبيئة", skinDefault: "نيون", skinBlue: "أزرق", skinGreen: "أخضر", skinGold: "ذهبي", skinRed: "ناري", skinPurple: "بنفسجي", skinPink: "وردي", skinOrange: "برتقالي", skinWhite: "شبح", skinDark: "المادة المظلمة", bgDefault: "الأرض (ليل/نهار)", bgMars: "المريخ", bgMatrix: "ماتريكس", bgCyber: "مدينة سايبر", bgVoid: "الفراغ المظلم" },
+            es: { title: "SISTEMA 3D", playBtn: "▶ JUGAR", shopBtn: "🛒 TIENDA", scoresBtn: "★ PUNTOS", shopTitle: "TIENDA", coinsTxt: "MONEDAS: ", buy: "COMPRAR", equip: "EQUIPAR", equipped: "EQUIPADO", difficultyTitle: "DIFICULTAD", easy: "FÁCIL (x1)", medium: "MEDIO (x2)", hard: "DIFÍCIL (x3)", impossible: "IMPOSIBLE (x5)", back: "VOLVER", settingsTitle: "AJUSTES", langLabel: "IDIOMA", vibOn: "VIB: SÍ", vibOff: "VIB: NO", scoresTitle: "MEJORES", noScores: "Sin registros", gameOverTitle: "FALLO", rebootRequired: "REINICIO...", scoreText: "PUNTOS: ", restart: "REINICIAR", mainMenuBtn: "MENÚ", attempt: "Intento", catPipes: "TUBOS", catBgs: "FONDOS", skinDefault: "NEÓN", skinBlue: "AZUL", skinGreen: "VERDE", skinGold: "ORO", skinRed: "FUEGO", skinPurple: "MORADO", skinPink: "ROSA", skinOrange: "NARANJA", skinWhite: "BLANCO", skinDark: "OSCURO", bgDefault: "TIERRA", bgMars: "MARTE", bgMatrix: "MATRIX", bgCyber: "CYBER", bgVoid: "VACÍO" },
+            fr: { title: "SYSTÈME 3D", playBtn: "▶ JOUER", shopBtn: "🛒 BOUTIQUE", scoresBtn: "★ SCORES", shopTitle: "BOUTIQUE", coinsTxt: "PIÈCES: ", buy: "ACHETER", equip: "ÉQUIPER", equipped: "ÉQUIPÉ", difficultyTitle: "DIFFICULTÉ", easy: "FACILE (x1)", medium: "MOYEN (x2)", hard: "DIFFICILE (x3)", impossible: "IMPOSSIBLE (x5)", back: "RETOUR", settingsTitle: "PARAMÈTRES", langLabel: "LANGUE", vibOn: "VIB : OUI", vibOff: "VIB : NON", scoresTitle: "SCORES", noScores: "Aucun record", gameOverTitle: "DÉFAILLANCE", rebootRequired: "REDÉMARRAGE...", scoreText: "SCORE : ", restart: "REJOUER", mainMenuBtn: "MENU", attempt: "Essai", catPipes: "TUYAUX", catBgs: "ENVIRONNEMENTS", skinDefault: "NÉON", skinBlue: "BLEU", skinGreen: "VERT", skinGold: "OR", skinRed: "FEU", skinPurple: "VIOLET", skinPink: "ROSE", skinOrange: "ORANGE", skinWhite: "BLANC", skinDark: "SOMBRE", bgDefault: "TERRE", bgMars: "MARS", bgMatrix: "MATRIX", bgCyber: "CYBER", bgVoid: "VIDE" },
+            de: { title: "SYSTEM 3D", playBtn: "▶ SPIELEN", shopBtn: "🛒 SHOP", scoresBtn: "★ PUNKTE", shopTitle: "SHOP", coinsTxt: "MÜNZEN: ", buy: "KAUFEN", equip: "AUSRÜSTEN", equipped: "AUSGERÜSTET", difficultyTitle: "SCHWIERIGKEIT", easy: "EINFACH (x1)", medium: "MITTEL (x2)", hard: "SCHWER (x3)", impossible: "UNMÖGLICH (x5)", back: "ZURÜCK", settingsTitle: "EINSTELLUNGEN", langLabel: "SPRACHE", vibOn: "VIB: AN", vibOff: "VIB: AUS", scoresTitle: "PUNKTE", noScores: "Keine Einträge", gameOverTitle: "SYSTEMFEHLER", rebootRequired: "NEUSTART...", scoreText: "PUNKTE: ", restart: "NEUSTART", mainMenuBtn: "MENÜ", attempt: "Versuch", catPipes: "RÖHREN", catBgs: "HINTERGRÜNDE", skinDefault: "NEON", skinBlue: "BLAU", skinGreen: "GRÜN", skinGold: "GOLD", skinRed: "FEUER", skinPurple: "LILA", skinPink: "PINK", skinOrange: "ORANGE", skinWhite: "WEISS", skinDark: "DUNKEL", bgDefault: "ERDE", bgMars: "MARS", bgMatrix: "MATRIX", bgCyber: "CYBER", bgVoid: "LEERE" },
+            zh: { title: "系统 3D", playBtn: "▶ 开始", shopBtn: "🛒 商店", scoresBtn: "★ 分数", shopTitle: "商店", coinsTxt: "金币: ", buy: "购买", equip: "装备", equipped: "已装备", difficultyTitle: "难度", easy: "简单 (x1)", medium: "中等 (x2)", hard: "困难 (x3)", impossible: "不可能 (x5)", back: "返回", settingsTitle: "设置", langLabel: "语言", vibOn: "震动: 开", vibOff: "震动: 关", scoresTitle: "分数", noScores: "无记录", gameOverTitle: "系统故障", rebootRequired: "重启...", scoreText: "得分: ", restart: "重新开始", mainMenuBtn: "主菜单", attempt: "尝试", catPipes: "管道", catBgs: "背景", skinDefault: "霓虹", skinBlue: "蓝色", skinGreen: "绿色", skinGold: "黄金", skinRed: "火焰", skinPurple: "紫色", skinPink: "粉色", skinOrange: "橙色", skinWhite: "白色", skinDark: "暗物质", bgDefault: "地球", bgMars: "火星", bgMatrix: "矩阵", bgCyber: "赛博", bgVoid: "虚空" }
+        };
+
+        let currentLang = 'en';
+        let isHapticsEnabled = true;
+
+        // --- نظام الصوت الديناميكي (Web Audio API) ---
+        // يولد الأصوات برمجياً بدون الحاجة لملفات خارجية!
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioContext();
+
+        function playSFX(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            
+            const now = audioCtx.currentTime;
+            
+            if (type === 'jump') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(600, now + 0.1);
+                gain.gain.setValueAtTime(0.5, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'score') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(800, now);
+                osc.frequency.setValueAtTime(1200, now + 0.05);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'crash') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(10, now + 0.3);
+                gain.gain.setValueAtTime(0.5, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now); osc.stop(now + 0.3);
+            }
+        }
+
+        function triggerHaptic(pattern) { if (!isHapticsEnabled) return; try { if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(pattern); } catch(e) {} }
+
+        // --- بيانات المتجر ---
+        let scoresHistory = [], coins = 0, unlockedSkins = ['default'], equippedSkin = 'default', unlockedBgs = ['default'], equippedBg = 'default';
+
+        const skinsData = {
+            'default': { id: 'default', nameKey: 'skinDefault', cost: 0, color: 0x00ffcc, emissive: 0x003322, hex: '#00ffcc' },
+            'blue': { id: 'blue', nameKey: 'skinBlue', cost: 50, color: 0x0066ff, emissive: 0x001166, hex: '#0066ff' },
+            'green': { id: 'green', nameKey: 'skinGreen', cost: 100, color: 0x00ff00, emissive: 0x003300, hex: '#00ff00' },
+            'gold': { id: 'gold', nameKey: 'skinGold', cost: 150, color: 0xffd700, emissive: 0x554400, hex: '#ffd700' },
+            'red': { id: 'red', nameKey: 'skinRed', cost: 200, color: 0xff3300, emissive: 0x440000, hex: '#ff3300' },
+            'purple': { id: 'purple', nameKey: 'skinPurple', cost: 250, color: 0x9900ff, emissive: 0x220055, hex: '#9900ff' },
+            'pink': { id: 'pink', nameKey: 'skinPink', cost: 300, color: 0xff00ff, emissive: 0x440044, hex: '#ff00ff' },
+            'orange': { id: 'orange', nameKey: 'skinOrange', cost: 400, color: 0xff8800, emissive: 0x442200, hex: '#ff8800' },
+            'white': { id: 'white', nameKey: 'skinWhite', cost: 500, color: 0xffffff, emissive: 0x444444, hex: '#ffffff' },
+            'dark': { id: 'dark', nameKey: 'skinDark', cost: 1000, color: 0x222222, emissive: 0x110022, hex: '#222222' }
+        };
+
+        const bgsData = {
+            'default': { id: 'default', nameKey: 'bgDefault', cost: 0, night: 0x1a0b2e, day: 0x4a90e2, hex: '#1a0b2e' },
+            'mars': { id: 'mars', nameKey: 'bgMars', cost: 300, night: 0x330000, day: 0xcc4411, hex: '#cc4411' },
+            'matrix': { id: 'matrix', nameKey: 'bgMatrix', cost: 500, night: 0x001100, day: 0x004400, hex: '#004400' },
+            'cyber': { id: 'cyber', nameKey: 'bgCyber', cost: 800, night: 0x2b0033, day: 0xff00aa, hex: '#ff00aa' },
+            'void': { id: 'void', nameKey: 'bgVoid', cost: 1500, night: 0x000000, day: 0x111111, hex: '#000000' }
+        };
+
+        try {
+            let saved = localStorage.getItem('flappyData_v3');
+            if (saved) {
+                let data = JSON.parse(saved);
+                scoresHistory = data.scores || []; coins = data.coins || 0;
+                unlockedSkins = data.unlockedSkins || ['default']; equippedSkin = data.equippedSkin || 'default';
+                unlockedBgs = data.unlockedBgs || ['default']; equippedBg = data.equippedBg || 'default';
+            }
+        } catch(e) {}
+
+        function saveData() { try { localStorage.setItem('flappyData_v3', JSON.stringify({ scores: scoresHistory, coins: coins, unlockedSkins: unlockedSkins, equippedSkin: equippedSkin, unlockedBgs: unlockedBgs, equippedBg: equippedBg })); } catch(e) {} }
+
+        function changeLanguage(lang) {
+            currentLang = lang; const t = dict[lang];
+            document.getElementById('htmlTag').dir = lang === 'ar' ? 'rtl' : 'ltr';
+            document.getElementById('t_title').innerText = t.title;
+            document.getElementById('t_playBtn').innerText = t.playBtn;
+            document.getElementById('t_shopBtn').innerText = t.shopBtn;
+            document.getElementById('t_scoresBtn').innerText = t.scoresBtn;
+            document.getElementById('t_shopTitle').innerText = t.shopTitle;
+            document.getElementById('t_difficultyTitle').innerText = t.difficultyTitle;
+            document.getElementById('t_easy').innerText = t.easy;
+            document.getElementById('t_medium').innerText = t.medium;
+            document.getElementById('t_hard').innerText = t.hard;
+            document.getElementById('t_impossible').innerText = t.impossible;
+            document.getElementById('t_back1').innerText = t.back;
+            document.getElementById('t_back2').innerText = t.back;
+            document.getElementById('t_back3').innerText = t.back;
+            document.getElementById('t_backShop').innerText = t.back;
+            document.getElementById('t_settingsTitle').innerText = t.settingsTitle;
+            document.getElementById('t_languageLabel').innerText = t.langLabel;
+            document.getElementById('t_scoresTitle').innerText = t.scoresTitle;
+            document.getElementById('t_gameOverTitle').innerText = t.gameOverTitle;
+            document.getElementById('t_rebootRequired').innerText = t.rebootRequired;
+            document.getElementById('t_restart').innerText = t.restart;
+            document.getElementById('t_mainMenuBtn').innerText = t.mainMenuBtn;
+            updateHapticsBtnText(); updateScoresList(); updateShopUI();
+        }
+
+        function toggleHaptics() { isHapticsEnabled = !isHapticsEnabled; updateHapticsBtnText(); triggerHaptic([50]); }
+        function updateHapticsBtnText() { document.getElementById('btnHaptics').innerText = isHapticsEnabled ? dict[currentLang].vibOn : dict[currentLang].vibOff; }
+
+        function updateShopUI() {
+            const t = dict[currentLang];
+            document.getElementById('coinsDisplay').innerText = t.coinsTxt + coins;
+            const container = document.getElementById('skinsListContainer');
+            container.innerHTML = `<div class="shop-category-title">${t.catPipes}</div>`;
+            Object.values(skinsData).forEach(skin => {
+                let isUnlocked = unlockedSkins.includes(skin.id); let isEquipped = equippedSkin === skin.id;
+                let btnText = isEquipped ? t.equipped : (isUnlocked ? t.equip : `${t.buy} (${skin.cost})`);
+                let btnColor = isEquipped ? '#555' : (isUnlocked ? '#00ffcc' : '#ffcc00');
+                let btnDisable = isEquipped ? 'disabled style="cursor:default;"' : '';
+                container.innerHTML += `<div class="skin-item"><span><div class="skin-color-box" style="background:${skin.hex};"></div> ${t[skin.nameKey]}</span><button onclick="handleItemClick('${skin.id}', 'skin')" style="border-color:${btnColor}; color:${btnColor};" ${btnDisable}>${btnText}</button></div>`;
+            });
+            container.innerHTML += `<div class="shop-category-title">${t.catBgs}</div>`;
+            Object.values(bgsData).forEach(bg => {
+                let isUnlocked = unlockedBgs.includes(bg.id); let isEquipped = equippedBg === bg.id;
+                let btnText = isEquipped ? t.equipped : (isUnlocked ? t.equip : `${t.buy} (${bg.cost})`);
+                let btnColor = isEquipped ? '#555' : (isUnlocked ? '#00ffcc' : '#ffcc00');
+                let btnDisable = isEquipped ? 'disabled style="cursor:default;"' : '';
+                container.innerHTML += `<div class="skin-item"><span><div class="skin-color-box" style="background:${bg.hex}; border-radius:10px;"></div> ${t[bg.nameKey]}</span><button onclick="handleItemClick('${bg.id}', 'bg')" style="border-color:${btnColor}; color:${btnColor};" ${btnDisable}>${btnText}</button></div>`;
+            });
+        }
+
+        function handleItemClick(itemId, type) {
+            if(type === 'skin') {
+                const skin = skinsData[itemId];
+                if (!unlockedSkins.includes(itemId)) {
+                    if (coins >= skin.cost) { coins -= skin.cost; unlockedSkins.push(itemId); equippedSkin = itemId; triggerHaptic([50, 50]); playSFX('score'); } 
+                    else { triggerHaptic([100, 50, 100]); return; }
+                } else { equippedSkin = itemId; triggerHaptic([30]); }
+            } else if (type === 'bg') {
+                const bg = bgsData[itemId];
+                if (!unlockedBgs.includes(itemId)) {
+                    if (coins >= bg.cost) { coins -= bg.cost; unlockedBgs.push(itemId); equippedBg = itemId; triggerHaptic([50, 50]); playSFX('score'); updateThreeBgColors(); } 
+                    else { triggerHaptic([100, 50, 100]); return; }
+                } else { equippedBg = itemId; triggerHaptic([30]); updateThreeBgColors(); }
+            }
+            saveData(); updateShopUI();
+        }
+
+        let scene, camera, renderer, pipes = [], particles = [];
+        let gameActive = false, score = 0, frames = 0, playerY = 0, velocityY = 0;
+        const jumpStrength = 0.25; let shakeDuration = 0;
+        let currentGravity = -0.015, currentPipeSpeed = 0.3, currentGapSize = 6, currentSpawnRate = 100;
+        let scoreMultiplier = 1;
+
+        const scoreElement = document.getElementById('scoreBoard');
+        const gameUI = document.getElementById('gameUI');
+        const gearIcon = document.getElementById('gearIcon');
+
+        let colorNight = new THREE.Color(0x1a0b2e);
+        let colorDay = new THREE.Color(0x4a90e2);
+
+        function updateThreeBgColors() {
+            const bg = bgsData[equippedBg];
+            colorNight.setHex(bg.night);
+            colorDay.setHex(bg.day);
+            // التأكد من أن المشهد وخلفيته تم تحميلهما قبل محاولة تغيير اللون
+            if(!gameActive && scene && scene.background) { 
+                scene.background.copy(colorNight); 
+                scene.fog.color.copy(colorNight); 
+            }
+        }
+
+        function showScreen(screenId) {
+            if (audioCtx.state === 'suspended') audioCtx.resume(); // تفعيل الصوت عند أول نقرة
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            if(screenId) document.getElementById(screenId).classList.add('active');
+            gearIcon.style.display = (screenId === 'mainMenu') ? 'block' : 'none';
+            if(screenId === 'scoresScreen') updateScoresList();
+            if(screenId === 'shopScreen') updateShopUI();
+        }
+
+        function updateScoresList() {
+            const list = document.getElementById('scoresList'); list.innerHTML = '';
+            const recent = [...scoresHistory].reverse().slice(0, 10);
+            recent.forEach((s, i) => { let li = document.createElement('li'); li.innerText = `${dict[currentLang].attempt} ${scoresHistory.length - i}: ${s}`; list.appendChild(li); });
+            if(recent.length === 0) list.innerHTML = `<li>${dict[currentLang].noScores}</li>`;
+        }
+
+        function setDifficultyAndStart(level) {
+            if(level === 'easy') { currentGravity = -0.012; currentPipeSpeed = 0.2; currentGapSize = 8; currentSpawnRate = 120; scoreMultiplier = 1; } 
+            else if(level === 'medium') { currentGravity = -0.015; currentPipeSpeed = 0.3; currentGapSize = 6; currentSpawnRate = 100; scoreMultiplier = 2; } 
+            else if(level === 'hard') { currentGravity = -0.018; currentPipeSpeed = 0.45; currentGapSize = 4.5; currentSpawnRate = 75; scoreMultiplier = 3; } 
+            else if(level === 'impossible') { currentGravity = -0.022; currentPipeSpeed = 0.6; currentGapSize = 3; currentSpawnRate = 50; scoreMultiplier = 5; }
+            startGame();
+        }
+
+        function startGame() {
+            showScreen(null); gameUI.classList.add('active'); gearIcon.style.display = 'none';
+            pipes.forEach(p => { scene.remove(p.top); scene.remove(p.bottom); }); pipes = [];
+            playerY = 0; velocityY = 0; score = 0; frames = 0;
+            scoreElement.innerText = score;
+            updateThreeBgColors(); 
+            gameActive = true; jump();
+        }
+
+        function jump() { velocityY = jumpStrength; playSFX('jump'); triggerHaptic([30]); }
+
+        function createPipe() {
+            const gapPos = (Math.random() * 8) - 4;
+            const geo = new THREE.BoxGeometry(4, 20, 4);
+            const currentSkin = skinsData[equippedSkin];
+            const mat = new THREE.MeshPhongMaterial({ color: currentSkin.color, emissive: currentSkin.emissive }); 
+            const top = new THREE.Mesh(geo, mat); top.position.set(0, gapPos + 10 + (currentGapSize/2), -40);
+            const bottom = new THREE.Mesh(geo, mat); bottom.position.set(0, gapPos - 10 - (currentGapSize/2), -40);
+            scene.add(top); scene.add(bottom);
+            pipes.push({ top: top, bottom: bottom, passed: false });
+        }
+
+        function gameOver() {
+            gameActive = false; shakeDuration = 30;
+            triggerHaptic([200, 100, 200]); playSFX('crash');
+            
+            scoresHistory.push(score); coins += score; saveData();
+
+            setTimeout(() => {
+                gameUI.classList.remove('active');
+                document.getElementById('finalScoreDisplay').innerText = dict[currentLang].scoreText + score + ` (+${score} COINS)`;
+                showScreen('gameOverScreen');
+            }, 800);
+        }
+
+        function init3D() {
+            scene = new THREE.Scene(); 
+            // 🚨 هنا كان الخطأ: هذا السطر اختفى في المرة الماضية وقمنا بإعادته الآن! 🚨
+            scene.background = new THREE.Color(0x1a0b2e); 
+            scene.fog = new THREE.FogExp2(0x1a0b2e, 0.03);
+            
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100); camera.position.z = 5;
+            renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(window.innerWidth, window.innerHeight);
+            document.body.appendChild(renderer.domElement);
+
+            scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+            const light = new THREE.DirectionalLight(0xffffff, 0.8); light.position.set(0, 10, 5); scene.add(light);
+            
+            const grid = new THREE.GridHelper(100, 50, 0xff00aa, 0xff00aa); 
+            grid.position.y = -10; grid.material.opacity = 0.3; grid.material.transparent = true; scene.add(grid);
+
+            const particleGeo = new THREE.BoxGeometry(0.1, 0.1, 0.1);
+            const particleMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            for(let i=0; i<150; i++) {
+                let m = new THREE.Mesh(particleGeo, particleMat);
+                m.position.set((Math.random()-0.5)*30, (Math.random()-0.5)*30, (Math.random()-0.5)*-60);
+                scene.add(m); particles.push(m);
+            }
+
+            window.addEventListener('pointerdown', e => { if(gameActive && e.target.tagName !== 'BUTTON') jump(); });
+            window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer. renderer.setSize(window.innerWidth, window.innerHeight); });
+            
+            updateThreeBgColors();
+            animate();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            particles.forEach(p => {
+                p.position.z += currentPipeSpeed * 1.5;
+                if(p.position.z > 5) { p.position.z = -50; p.position.x = (Math.random()-0.5)*30; p.position.y = (Math.random()-0.5)*30; }
+            });
+
+            if (gameActive) {
+                let timeFactor = (Math.sin(frames * 0.001) + 1) / 2; 
+                scene.background.copy(colorNight).lerp(colorDay, timeFactor); 
+                scene.fog.color.copy(scene.background); 
+
+                velocityY += currentGravity; playerY += velocityY;
+                if (shakeDuration <= 0) { camera.position.y = playerY; camera.position.x = 0; }
+                if (playerY < -10 || playerY > 10) gameOver();
+                if (frames % currentSpawnRate === 0) createPipe();
+                frames++;
+
+                for (let i = pipes.length - 1; i >= 0; i--) {
+                    let p = pipes[i]; p.top.position.z += currentPipeSpeed; p.bottom.position.z += currentPipeSpeed;
+                    if (p.top.position.z > 3 && p.top.position.z < 7) {
+                        if (playerY > p.top.position.y - 10 || playerY < p.bottom.position.y + 10) gameOver();
+                    }
+                    if (p.top.position.z > 5 && !p.passed) {
+                        score += scoreMultiplier; 
+                        scoreElement.innerText = score; p.passed = true;
+                        playSFX('score'); triggerHaptic([50]); 
+                    }
+                    if (p.top.position.z > 10) { scene.remove(p.top); scene.remove(p.bottom); pipes.splice(i, 1); }
+                }
+            } else {
+                scene.background.lerp(colorNight, 0.05);
+                scene.fog.color.copy(scene.background);
+            }
+
+            if (shakeDuration > 0) { camera.position.x = (Math.random()-0.5)*1.5; camera.position.y = playerY + (Math.random()-0.5)*1.5; shakeDuration--; }
+            renderer.render(scene, camera);
+        }
+
+        init3D();
+        changeLanguage('en'); 
+    </script>
+</body>
+</html>
